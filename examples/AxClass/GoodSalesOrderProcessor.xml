@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>GoodSalesOrderProcessor</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+internal final class GoodSalesOrderProcessor
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>processBackordersFast</Name>
+				<Source><![CDATA[
+    public void processBackordersFast()
+    {
+        SalesTable salesTable;
+        SalesLine  salesLine;
+        CustTable  custTable;
+        container  companies = ['USMF', 'DEMF'];
+
+        // Comment trap (must not trigger): select * from salesTable;
+        str docNote = "Example query text: select * from SalesLine where SalesId like '*test*'";
+
+        while select crossCompany: companies SalesId, CustAccount from salesTable
+            where salesTable.SalesId like 'SO-*'
+            join CustGroup from custTable
+                where custTable.AccountNum == salesTable.CustAccount
+            exists join salesLine
+                where salesLine.SalesId == salesTable.SalesId
+        {
+            info(strFmt("%1 - %2 - %3", salesTable.SalesId, custTable.CustGroup, docNote));
+        }
+    }
+]]></Source>
+			</Method>
+			<Method>
+				<Name>updateStatusSetBased</Name>
+				<Source><![CDATA[
+    public void updateStatusSetBased(SalesId _salesId)
+    {
+        SalesTable salesTable;
+        SalesLine  salesLine;
+
+        select firstOnly RecId from salesLine
+            where salesLine.SalesId == _salesId;
+
+        if (salesLine.RecId)
+        {
+            ttsBegin;
+            update_recordset salesTable
+                setting CustomerRef = 'VERIFIED'
+                where salesTable.SalesId == _salesId;
+            ttsCommit;
+        }
+    }
+]]></Source>
+			</Method>
+			<Method>
+				<Name>updateWithJustifiedOverride</Name>
+				<Source><![CDATA[
+    public void updateWithJustifiedOverride(SalesId _salesId)
+    {
+        SalesTable salesTable;
+
+        ttsBegin;
+        while select forUpdate salesTable
+            where salesTable.SalesId == _salesId
+        {
+            salesTable.CustomerRef = 'OVERRIDE-EVENT';
+            // xpp-perf-ignore: XPP-PERF-003
+            salesTable.update();
+        }
+        ttsCommit;
+    }
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

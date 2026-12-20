@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>BadSalesOrderProcessor</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+internal final class BadSalesOrderProcessor
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>processBackordersSlow</Name>
+				<Source><![CDATA[
+    public void processBackordersSlow()
+    {
+        SalesTable salesTable;
+        SalesLine  salesLine;
+        CustTable  custTable;
+
+        // Intentional anti-patterns: select *, N+1 CustTable::find, nested count(RecId), row-by-row update
+        while select * from salesTable
+            where salesTable.SalesName like '*urgent*'
+        {
+            custTable = CustTable::find(salesTable.CustAccount);
+
+            select count(RecId) from salesLine
+                where salesLine.SalesId == salesTable.SalesId;
+
+            if (salesLine.RecId > 0)
+            {
+                salesTable.CustomerRef = custTable.CustGroup;
+                salesTable.update();
+            }
+        }
+    }
+]]></Source>
+			</Method>
+			<Method>
+				<Name>badSingleSelectPatterns</Name>
+				<Source><![CDATA[
+    public void badSingleSelectPatterns()
+    {
+        SalesTable salesTable;
+        SalesLine  salesLine;
+
+        // Missing firstOnly, unscoped crossCompany, index hint, forUpdate without ttsBegin
+        select crossCompany forUpdate SalesId from salesTable
+            index hint SalesIdx
+            where salesTable.CustAccount == 'US-001';
+
+        // Unfiltered query on high-volume transactional table
+        select firstOnly SalesId from salesLine;
+    }
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

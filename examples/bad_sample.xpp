@@ -1,0 +1,28 @@
+// Sample BAD X++ file demonstrating common D365 F&O / Azure SQL anti-patterns
+// Run: python scripts/check_xpp_select_perf.py examples/bad_sample.xpp
+
+public void processBackordersSlow()
+{
+    SalesTable salesTable;
+    SalesLine  salesLine;
+    CustTable  custTable;
+
+    // XPP-PERF-001 (select *) + XPP-PERF-007 (leading wildcard)
+    while select * from salesTable
+        where salesTable.SalesName like '*urgent*'
+    {
+        // XPP-PERF-002 (N+1 Table::find inside while select)
+        custTable = CustTable::find(salesTable.CustAccount);
+
+        // XPP-PERF-002 (nested select) + XPP-PERF-006 (count(RecId) existence check)
+        select count(RecId) from salesLine
+            where salesLine.SalesId == salesTable.SalesId;
+
+        if (salesLine.RecId > 0)
+        {
+            // XPP-PERF-003 (row-by-row update inside while select)
+            salesTable.CustomerRef = custTable.CustGroup;
+            salesTable.update();
+        }
+    }
+}

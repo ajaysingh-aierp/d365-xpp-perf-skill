@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "type": "command",
+        "bash": "python scripts/check_xpp_select_perf.py --hook copilot",
+        "powershell": "python scripts/check_xpp_select_perf.py --hook copilot",
+        "timeoutSec": 15
+      }
+    ],
+    "postToolUse": [
+      {
+        "type": "command",
+        "bash": "python scripts/check_xpp_select_perf.py --hook copilot",
+        "powershell": "python scripts/check_xpp_select_perf.py --hook copilot",
+        "timeoutSec": 15
+      }
+    ]
+  }
+}

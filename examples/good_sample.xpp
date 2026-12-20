@@ -1,0 +1,34 @@
+// Sample GOOD X++ file following D365 F&O / Azure SQL best practices
+// Run: python scripts/check_xpp_select_perf.py examples/good_sample.xpp --strict
+
+public void processBackordersFast(SalesId _salesId)
+{
+    SalesTable salesTable;
+    SalesLine  salesLine;
+    CustTable  custTable;
+    container  companies = ['USMF', 'DEMF'];
+
+    // Explicit field list, scoped crossCompany, prefix search, join + exists join
+    while select crossCompany: companies SalesId, CustAccount from salesTable
+        where salesTable.SalesId like 'SO-*'
+        join CustGroup from custTable
+            where custTable.AccountNum == salesTable.CustAccount
+        exists join salesLine
+            where salesLine.SalesId == salesTable.SalesId
+    {
+        info(strFmt("%1 - %2", salesTable.SalesId, custTable.CustGroup));
+    }
+
+    // Existence check stops at row 1 (SELECT TOP 1 RECID)
+    select firstOnly RecId from salesLine
+        where salesLine.SalesId == _salesId;
+
+    if (salesLine.RecId)
+    {
+        ttsBegin;
+        update_recordset salesTable
+            setting CustomerRef = 'VERIFIED'
+            where salesTable.SalesId == _salesId;
+        ttsCommit;
+    }
+}
